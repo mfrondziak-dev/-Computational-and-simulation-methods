@@ -1,0 +1,124 @@
+Sprawozdanie - Laboratorium 5
+Mikolaj Frondziak
+
+1. Cel ćwiczenia
+
+Celem ćwiczenia było porównanie całkowania metodą prostokątów oraz funkcji
+gsl_integration_qags() z biblioteki GSL. Badano dokładność dla zadanych
+funkcji i przedziałów.
+
+2. Metoda prostokątów
+
+Zastosowano metodę punktu środkowego:
+
+I_n = h * suma(f(a + (i + 1/2)h), i = 0..n-1), h = (b-a)/n.
+
+Wartości n badano do n = 100 000 000. Ponieważ test dla każdej wartości błędu
+zatrzymał się po pierwszej napotkanej potędze liczby 2, liczby w tabeli są
+najbliższymi badanymi liczbami podprzedziałów, a nie zawsze najmniejszymi
+możliwymi n.
+
+3. Dokładne wartości całek
+
+1) ∫0^1 (x^2+x+1) dx
+   = [x^3/3+x^2/2+x]_0^1
+   = 11/6 ≈ 1.833333333333333
+
+2) ∫0^1 sqrt(1-x^2) dx
+   = (π/4) ≈ 0.785398163397448
+
+3) ∫0^1 1/sqrt(x) dx
+   = [2sqrt(x)]_0^1
+   = 2
+
+Dla funkcji prostokątów wyniki są następujące:
+
+Funkcja                         1e-3      1e-4      1e-5      1e-6
+x^2+x+1                         n=16      n=32      n=128     n=512
+sqrt(1-x^2)                     n=32      n=128     n=512     n=2048
+1/sqrt(x)                       n=524288  n=67108864 n>100m    n>100m
+
+Błędy bezwzględne w ostatnich badanych punktach wynosiły odpowiednio:
+
+- 1/sqrt(x), n=524288: 8.354e-04
+- 1/sqrt(x), n=67108864: 7.384e-05
+
+Dla osobliwego przypadku 1/sqrt(x) zbieżność jest znacznie wolniejsza. Przy
+metodzie punktu środkowego asymptotyka błędu ma postać
+|I_n-I| ≈ 0.6048986434/sqrt(n). Daje to szacunkowe progi:
+n≈365903 dla 1e-3, n≈36590237 dla 1e-4,
+n≈3659023689 dla 1e-5 i n≈365902368814 dla 1e-6.
+W przypadku 1e-5 i 1e-6 progi nie zostały rzeczywiście osiągnięte w badanym
+limicie n<=100 000 000.
+
+4. Całkowanie GSL
+
+qags wykorzystuje adaptacyjny wzór Gauss-Kronroda 21/15. Numer używany przez
+GSL jako liczba przedziałów jest liczbą aktywnych przedziałów stored in
+gsl_integration_workspace, odczytaną po wywołaniu qags.
+
+Funkcje z część I:
+
+Funkcja                         eps        wynik             błąd est.  przedziały
+x^2+x+1                         1e-3      1.833333333333333 2.035e-14  1
+x^2+x+1                         1e-4      1.833333333333333 2.035e-14  1
+x^2+x+1                         1e-5      1.833333333333333 2.035e-14  1
+x^2+x+1                         1e-6      1.833333333333333 2.035e-14  1
+sqrt(1-x^2)                     1e-3      0.785399010082763 9.143e-04  3
+sqrt(1-x^2)                     1e-4      0.785398200814794 3.887e-05  6
+sqrt(1-x^2)                     1e-5      0.785398163397448 8.834e-11  6
+sqrt(1-x^2)                     1e-6      0.785398163397448 8.834e-11  6
+1/sqrt(x)                       1e-3      1.999999999999998 5.773e-15  6
+1/sqrt(x)                       1e-4      1.999999999999998 5.773e-15  6
+1/sqrt(x)                       1e-5      1.999999999999998 5.773e-15  6
+1/sqrt(x)                       1e-6      1.999999999999998 5.773e-15  6
+
+Dla gładkich funkcji GSL potrzebuje znacznie mniej podprzedziałów niż metoda
+prostokątów. Szczególnie silna różnica jest widoczna dla 1/sqrt(x): metoda
+prostokątów potrzebuje setek tysięcy, a później dziesiątek milionów
+podprzedziałów, natomiast qags osiąga wynik z bledem oszacowania rzędu 1e-15
+w sześciu przedziałach.
+
+5. Pozostałe funkcje
+
+sin(x), x∈[0,π]:
+Dokładna wartość całki wynosi 2. Dla każdej wymaganej dokładności
+1e-3, 1e-4, 1e-5 i 1e-6 program otrzymał wynik 2.000000000000000,
+oszacowanie błędu 2.220e-14 i liczbę przedziałów równą 1.
+
+log(x+x^2), x∈[1,4]:
+
+I = [x ln x-x+(x+1)ln(x+1)-(x+1)]_1^4
+  = 6 ln(2)+5 ln(5)-6 ≈ 6.206072645530175.
+
+Dla wszystkich czterech eps qags zwrócił wynik 6.206072645530174,
+oszacowany błąd 1.000e-12 i jeden przedział.
+
+tan(x), x∈[0,π/2]:
+Funkcja posiada biegun na końcu przedziału, więc całka niewłaściwa
+∫0^(π/2) tan(x) dx jest rozbieżna do +∞:
+[-ln|cos x|]_0^(π/2)=+∞.
+
+Dla wszystkich eps GSL zwrócił wynik 38.588959462155117 i oszacowany błąd
+8.443e+00, ale status GSL był równy 21
+(singularity or extremely bad function behavior detected). Wynik ten nie jest
+wartością całki; jest jedynie artefaktem kończenia całkowania w pobliżu
+bieguna i informacją o błędach. Nie można osiągnąć żadnej zadanej dokładności
+dla rozbieżnej całki.
+
+6. Uruchomienie
+
+W katalogu lab_5:
+
+    make
+    ./integration
+
+Lub:
+
+    make run
+
+Wymagane są kompilator C oraz biblioteki GSL i GSL CBLAS.
+
+7. Kod
+
+Kod źródłowy znajduje się w integration.c, a kompilację realizuje Makefile.
